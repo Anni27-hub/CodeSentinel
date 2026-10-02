@@ -2,7 +2,7 @@ const Groq = require("groq-sdk");
 const Review = require("../models/Review");
 
 const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
+  apiKey: process.env.GROQ_API_KEY,//create a groq client once and reuse it across your app. You can also use the GROQ_API_KEY environment variable to set your API key.
 });
 
 const analyzeCode = async (req, res) => {
