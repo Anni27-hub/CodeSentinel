@@ -171,6 +171,7 @@ const Dashboard = () => {
   const [loadingStage, setLoadingStage] = useState("");
   const [postingComment, setPostingComment] = useState(false);
   const [postNotice, setPostNotice] = useState("");
+  const [reviewError, setReviewError] = useState("");
   const [loadingRepo, setLoadingRepo] = useState(null);
   const [loadingPR, setLoadingPR] = useState(null);
   const aiReviewRef = useRef(null);
@@ -339,7 +340,7 @@ const Dashboard = () => {
         block: "start",
       });
     }
-  }, [loadingAI, aiReview]);
+  }, [loadingAI, aiReview, reviewError]);
 
   // Simulate loading stages
   const runLoadingStages = async () => {
@@ -366,8 +367,10 @@ const Dashboard = () => {
     try {
       setLoadingAI(true);
       setAiReview(null);
+      setReviewError("");
       runLoadingStages();
-      const r = await axios.post(`${import.meta.env.VITE_API_URL}/ai/review`, {
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const r = await axios.post(`${apiUrl}/ai/review`, {
         patch,
         repository: selectedRepo?.repo,
         pullRequest: selectedPR,
@@ -380,8 +383,12 @@ const Dashboard = () => {
       console.log(e);
       setLoadingAI(false);
       setLoadingStage("");
-      setPostNotice(e?.response?.data?.message || "AI review failed");
-      setTimeout(() => setPostNotice(""), 3000);
+      const errMsg =
+        e?.response?.data?.message ||
+        "AI review failed. Please check your backend terminal or GROQ_API_KEY in backend/.env.";
+      setReviewError(errMsg);
+      setPostNotice(errMsg);
+      setTimeout(() => setPostNotice(""), 6000);
     }
   };
 
@@ -491,6 +498,14 @@ Generated automatically by **CodeSentinel AI**`;
       style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
       <Sidebar />
+
+      {/* Toast Notification */}
+      {postNotice && (
+        <div className="fixed top-6 right-6 z-50 border border-[#1f1f23] bg-[#111113] text-white px-5 py-3 rounded-xl text-sm shadow-2xl flex items-center gap-2.5 max-w-md">
+          <Info size={16} className="text-[#e5ff4a] shrink-0" />
+          <span className="text-[12px] leading-relaxed">{postNotice}</span>
+        </div>
+      )}
 
       {/* Main */}
       <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
@@ -887,7 +902,7 @@ Generated automatically by **CodeSentinel AI**`;
 
           {/* AI Review Section */}
           <AnimatePresence>
-            {(loadingAI || aiReview) && (
+            {(loadingAI || aiReview || reviewError) && (
               <motion.section
                 ref={aiReviewRef}
                 initial={{ opacity: 0, y: 10 }}
@@ -896,12 +911,7 @@ Generated automatically by **CodeSentinel AI**`;
                 className="border border-[#1f1f23] rounded-xl overflow-hidden scroll-mt-6"
               >
                 {/* Header */}
-                <div className="relative flex items-center justify-between px-6 py-5 border-b border-[#1f1f23] bg-[#111113]">
-                  {postNotice && (
-                    <div className="absolute right-6 top-16 border border-[#1f1f23] bg-[#111113] text-[#4ade80] px-4 py-2 rounded-lg text-sm shadow-lg z-20">
-                      {postNotice}
-                    </div>
-                  )}
+                <div className="flex items-center justify-between px-6 py-5 border-b border-[#1f1f23] bg-[#111113]">
                   <div className="flex items-center gap-3">
                     <Sparkles size={16} className="text-[#e5ff4a]" />
                     <span className="text-[16px] font-semibold text-white">
@@ -938,6 +948,23 @@ Generated automatically by **CodeSentinel AI**`;
                 </div>
 
                 <div className="p-6 bg-[#09090b]">
+                  {reviewError && !loadingAI && (
+                    <div className="border border-red-500/30 bg-red-500/10 rounded-xl p-6 text-red-400">
+                      <div className="font-semibold text-sm mb-2 flex items-center gap-2">
+                        <AlertTriangle size={18} className="text-red-400" /> AI Review Error
+                      </div>
+                      <p className="text-[13px] text-red-300 leading-relaxed mb-4">
+                        {reviewError}
+                      </p>
+                      <div className="text-xs text-[#888] bg-[#111113] border border-[#1f1f23] rounded-lg p-3.5 space-y-1">
+                        <div className="font-semibold text-white">How to fix this:</div>
+                        <div>1. Visit <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="text-[#e5ff4a] underline">console.groq.com/keys</a> and generate a free API key.</div>
+                        <div>2. Open <code className="text-[#ccc] bg-[#1f1f23] px-1.5 py-0.5 rounded">backend/.env</code> and update <code className="text-[#ccc] bg-[#1f1f23] px-1.5 py-0.5 rounded">GROQ_API_KEY=gsk_your_key_here</code>.</div>
+                        <div>3. Restart your backend server.</div>
+                      </div>
+                    </div>
+                  )}
+
                   {loadingAI ? (
                     <div className="space-y-6">
                       <div className="space-y-3">

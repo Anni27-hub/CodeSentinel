@@ -168,8 +168,16 @@ ${safePatch}
   } catch (error) {
     console.error("AI Analysis Error:", error?.response?.data || error.message);
 
-    res.status(500).json({
-      message: error?.message || "AI review failed",
+    const isApiKeyError =
+      error?.status === 401 ||
+      (typeof error?.message === "string" &&
+        (error.message.includes("Invalid API Key") ||
+          error.message.includes("invalid_api_key")));
+
+    res.status(error?.status || 500).json({
+      message: isApiKeyError
+        ? "Groq API Key is invalid or expired. Please update GROQ_API_KEY in your backend/.env file with a valid key from https://console.groq.com"
+        : error?.message || "AI review failed",
     });
   }
 };
