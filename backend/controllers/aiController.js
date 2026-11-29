@@ -82,35 +82,42 @@ PR Diff:
 ${safePatch}
 `;
 
-    const primaryModel = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
-    const fallbackModel = "llama-3.1-8b-instant";
+    const candidateModels = [
+      process.env.GROQ_MODEL,
+      "openai/gpt-oss-120b",
+      "llama-3.3-70b-versatile",
+      "openai/gpt-oss-20b",
+      "qwen/qwen3.8-27b",
+      "llama-3.1-8b-instant",
+    ].filter(Boolean);
 
-    let completion;
-    try {
-      completion = await groq.chat.completions.create({
-        model: primaryModel,
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-      });
-    } catch (modelErr) {
-      console.warn(`Primary model "${primaryModel}" failed (${modelErr.message}). Attempting fallback to "${fallbackModel}"...`);
-      completion = await groq.chat.completions.create({
-        model: fallbackModel,
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-      });
+    let completion = null;
+    let lastError = null;
+
+    for (const model of candidateModels) {
+      try {
+        completion = await groq.chat.completions.create({
+          model,
+          temperature: 0.2,
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: "user",
+              content: prompt,
+            },
+          ],
+        });
+        if (completion?.choices?.[0]?.message?.content) {
+          break;
+        }
+      } catch (err) {
+        lastError = err;
+        console.warn(`Model "${model}" failed (${err.message}). Trying next candidate...`);
+      }
+    }
+
+    if (!completion) {
+      throw lastError || new Error("All Groq candidate models failed to generate a response");
     }
 
     const rawText = completion.choices[0]?.message?.content || "{}";
