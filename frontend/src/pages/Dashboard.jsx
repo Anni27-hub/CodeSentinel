@@ -171,7 +171,11 @@ const Dashboard = () => {
   const [loadingStage, setLoadingStage] = useState("");
   const [postingComment, setPostingComment] = useState(false);
   const [postNotice, setPostNotice] = useState("");
+  const [loadingRepo, setLoadingRepo] = useState(null);
+  const [loadingPR, setLoadingPR] = useState(null);
   const aiReviewRef = useRef(null);
+  const prSectionRef = useRef(null);
+  const filesSectionRef = useRef(null);
 
   const filteredRepos = useMemo(
     () =>
@@ -215,34 +219,79 @@ const Dashboard = () => {
     };
   }, []);
 
-  const fetchPullRequests = async (owner, repo) => {
+  const fetchPullRequests = async (rawOwner, repo) => {
+    const owner =
+      typeof rawOwner === "string"
+        ? rawOwner
+        : rawOwner?.login || rawOwner?.name;
+
+    if (!owner || !repo) {
+      setPostNotice("Invalid repository information.");
+      setTimeout(() => setPostNotice(""), 3000);
+      return;
+    }
+
     try {
+      setLoadingRepo(repo);
       setAiReview(null);
       setPrFiles([]);
+      setSelectedPR(null);
+      setSelectedRepo({ owner, repo });
+
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
       const r = await axios.get(
-        `${import.meta.env.VITE_API_URL}/github/repos/${owner}/${repo}/pulls`,
+        `${apiUrl}/github/repos/${owner}/${repo}/pulls`,
         { withCredentials: true },
       );
-      setPullRequests(r.data);
-      setSelectedRepo({ owner, repo });
+      setPullRequests(Array.isArray(r.data) ? r.data : []);
+
+      setTimeout(() => {
+        prSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 150);
     } catch (e) {
       console.log(e);
+      setPostNotice(
+        e?.response?.data?.message ||
+          "Failed to fetch pull requests. Please make sure you are authenticated with GitHub.",
+      );
+      setTimeout(() => setPostNotice(""), 4000);
+    } finally {
+      setLoadingRepo(null);
     }
   };
 
   const fetchPRFiles = async (pullNumber, optOwner, optRepo) => {
     try {
+      setLoadingPR(pullNumber);
       const owner = optOwner || selectedRepo?.owner;
       const repo = optRepo || selectedRepo?.repo;
       if (!owner || !repo) return;
+
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
       const r = await axios.get(
-        `${import.meta.env.VITE_API_URL}/github/repos/${owner}/${repo}/pulls/${pullNumber}/files`,
+        `${apiUrl}/github/repos/${owner}/${repo}/pulls/${pullNumber}/files`,
         { withCredentials: true },
       );
-      setPrFiles(r.data);
+      setPrFiles(Array.isArray(r.data) ? r.data : []);
       setSelectedPR(pullNumber);
+
+      setTimeout(() => {
+        filesSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 150);
     } catch (e) {
       console.log(e);
+      setPostNotice(
+        e?.response?.data?.message || "Failed to fetch files for this PR.",
+      );
+      setTimeout(() => setPostNotice(""), 4000);
+    } finally {
+      setLoadingPR(null);
     }
   };
 
@@ -643,12 +692,25 @@ Generated automatically by **CodeSentinel AI**`;
                     </div>
 
                     <button
-                      onClick={() =>
-                        fetchPullRequests(repo.owner.login, repo.name)
-                      }
-                      className="mt-6 w-full bg-[#e5ff4a] hover:bg-[#d4ee35] text-black font-semibold py-3 rounded-xl transition-all"
+                      onClick={() => {
+                        const owner =
+                          repo.owner?.login ||
+                          (typeof repo.owner === "string"
+                            ? repo.owner
+                            : repo.full_name?.split("/")[0]);
+                        fetchPullRequests(owner, repo.name);
+                      }}
+                      disabled={loadingRepo === repo.name}
+                      className="mt-6 w-full bg-[#e5ff4a] hover:bg-[#d4ee35] text-black font-semibold py-3 rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-60"
                     >
-                      Analyze Pull Requests
+                      {loadingRepo === repo.name ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin" />
+                          Fetching Pull Requests...
+                        </>
+                      ) : (
+                        "Analyze Pull Requests"
+                      )}
                     </button>
                   </motion.div>
                 ))
@@ -660,9 +722,11 @@ Generated automatically by **CodeSentinel AI**`;
           <AnimatePresence>
             {selectedRepo && (
               <motion.section
+                ref={prSectionRef}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
+                className="scroll-mt-6"
               >
                 <div className="flex items-center gap-2 mb-4">
                   <h2 className="text-[15px] font-semibold text-white">
@@ -673,8 +737,12 @@ Generated automatically by **CodeSentinel AI**`;
                   </span>
                 </div>
                 {pullRequests.length === 0 ? (
-                  <div className="border border-[#1f1f23] rounded-xl py-10 text-center text-[13px] text-[#444]">
-                    No open pull requests
+                  <div className="border border-[#1f1f23] rounded-xl py-12 text-center px-4">
+                    <GitPullRequest size={24} className="text-[#555] mx-auto mb-2" />
+                    <div className="text-[14px] font-semibold text-white">No pull requests found</div>
+                    <p className="text-[12px] text-[#666] mt-1">
+                      No open or closed pull requests exist for {selectedRepo?.repo}.
+                    </p>
                   </div>
                 ) : (
                   <div className="border border-[#1f1f23] rounded-xl overflow-hidden divide-y divide-[#1f1f23]">
@@ -683,25 +751,54 @@ Generated automatically by **CodeSentinel AI**`;
                         key={pr.id}
                         className="flex items-center justify-between px-5 py-4 bg-[#09090b] hover:bg-[#111113] transition-colors"
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           <GitPullRequest
                             size={14}
-                            className="text-[#4ade80] shrink-0"
+                            className={
+                              pr.merged_at
+                                ? "text-purple-400 shrink-0"
+                                : pr.state === "open"
+                                ? "text-[#4ade80] shrink-0"
+                                : "text-[#f87171] shrink-0"
+                            }
                           />
-                          <div>
-                            <div className="text-[13px] font-medium text-white">
-                              {pr.title}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[13px] font-medium text-white truncate">
+                                {pr.title}
+                              </span>
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                  pr.merged_at
+                                    ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                                    : pr.state === "open"
+                                    ? "bg-green-500/20 text-green-300 border border-green-500/30"
+                                    : "bg-red-500/20 text-red-300 border border-red-500/30"
+                                }`}
+                              >
+                                {pr.merged_at ? "MERGED" : pr.state?.toUpperCase()}
+                              </span>
                             </div>
                             <div className="text-[11px] text-[#444] mt-0.5">
-                              #{pr.number}
+                              #{pr.number} {pr.user?.login ? `by ${pr.user.login}` : ""}
                             </div>
                           </div>
                         </div>
                         <button
                           onClick={() => fetchPRFiles(pr.number)}
-                          className="flex items-center gap-1.5 text-[12px] font-medium border border-[#1f1f23] text-[#ccc] px-3 py-1.5 rounded-lg hover:border-[#2a2a2e] hover:text-white transition-all"
+                          disabled={loadingPR === pr.number}
+                          className="flex items-center gap-1.5 text-[12px] font-medium border border-[#1f1f23] text-[#ccc] px-3 py-1.5 rounded-lg hover:border-[#2a2a2e] hover:text-white transition-all disabled:opacity-50 shrink-0 ml-4"
                         >
-                          Analyze <ChevronRight size={11} />
+                          {loadingPR === pr.number ? (
+                            <>
+                              <Loader2 size={11} className="animate-spin" />
+                              Loading...
+                            </>
+                          ) : (
+                            <>
+                              Analyze <ChevronRight size={11} />
+                            </>
+                          )}
                         </button>
                       </div>
                     ))}
@@ -715,13 +812,32 @@ Generated automatically by **CodeSentinel AI**`;
           <AnimatePresence>
             {selectedPR && prFiles.length > 0 && (
               <motion.section
+                ref={filesSectionRef}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
+                className="scroll-mt-6"
               >
-                <h2 className="text-[15px] font-semibold text-white mb-4">
-                  Changed Files
-                </h2>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-[15px] font-semibold text-white">
+                    Changed Files (PR #{selectedPR})
+                  </h2>
+                  {prFiles.some((f) => f.patch) && (
+                    <button
+                      onClick={() => {
+                        const combined = prFiles
+                          .map((f) => f.patch)
+                          .filter(Boolean)
+                          .join("\n\n");
+                        analyzePatch(combined);
+                      }}
+                      disabled={loadingAI}
+                      className="flex items-center gap-1.5 text-[12px] font-semibold bg-[#e5ff4a] text-[#09090b] px-3.5 py-1.5 rounded-lg hover:bg-[#d4ee35] transition-all disabled:opacity-50"
+                    >
+                      <Sparkles size={12} /> Analyze Entire PR ({prFiles.length} files)
+                    </button>
+                  )}
+                </div>
                 <div className="space-y-4">
                   {prFiles.map((file) => (
                     <div

@@ -42,17 +42,26 @@ const getRepoPullRequests = async (req, res) => {
   try {
     const { owner, repo } = req.params;
 
-    if (!req.user) {
+    if (!req.user || !req.user.accessToken) {
       return res.status(401).json({
-        message: "User not authenticated",
+        message: "User not authenticated. Please log in with GitHub again.",
       });
     }
+
+    const state = req.query.state || "all";
 
     const response = await axios.get(
       `https://api.github.com/repos/${owner}/${repo}/pulls`,
       {
         headers: {
           Authorization: `Bearer ${req.user.accessToken}`,
+          Accept: "application/vnd.github+json",
+        },
+        params: {
+          state,
+          per_page: 50,
+          sort: "updated",
+          direction: "desc",
         },
       },
     );
@@ -61,8 +70,9 @@ const getRepoPullRequests = async (req, res) => {
   } catch (error) {
     console.log("FULL ERROR:", error.response?.data || error.message);
 
-    res.status(500).json({
-      message: "Failed to fetch pull requests",
+    res.status(error.response?.status || 500).json({
+      message:
+        error.response?.data?.message || "Failed to fetch pull requests",
     });
   }
 };
@@ -74,9 +84,9 @@ const getPullRequestFiles = async (req, res) => {
   try {
     const { owner, repo, pullNumber } = req.params;
 
-    if (!req.user) {
+    if (!req.user || !req.user.accessToken) {
       return res.status(401).json({
-        message: "User not authenticated",
+        message: "User not authenticated. Please log in with GitHub again.",
       });
     }
 
@@ -85,6 +95,10 @@ const getPullRequestFiles = async (req, res) => {
       {
         headers: {
           Authorization: `Bearer ${req.user.accessToken}`,
+          Accept: "application/vnd.github+json",
+        },
+        params: {
+          per_page: 100,
         },
       },
     );
@@ -93,8 +107,8 @@ const getPullRequestFiles = async (req, res) => {
   } catch (error) {
     console.log("FULL ERROR:", error.response?.data || error.message);
 
-    res.status(500).json({
-      message: "Failed to fetch PR files",
+    res.status(error.response?.status || 500).json({
+      message: error.response?.data?.message || "Failed to fetch PR files",
     });
   }
 };
