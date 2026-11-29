@@ -715,61 +715,8 @@ const HistoryPage = () => {
   );
 
   const exportReviewPdf = (review) => {
-    const printWindow = window.open("", "_blank");
-
-    if (!printWindow) {
-      setNotice("Popup blocked. Please allow popups to export PDF.");
-      setTimeout(() => setNotice(""), 3000);
-      return;
-    }
-
-    const issues = review.issues?.length
-      ? review.issues
-          .map(
-            (issue, index) => `
-            <h3>${index + 1}. ${issue.severity}</h3>
-            <p><strong>Issue:</strong> ${issue.message}</p>
-            <p><strong>Suggested Fix:</strong> ${
-              issue.suggestion || "Review and refactor as needed"
-            }</p>
-          `,
-          )
-          .join("")
-      : "<p>No issues found.</p>";
-
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>CodeSentinel Review</title>
-          <style>
-            body { font-family: Arial, sans-serif; padding: 32px; color: #111; }
-            h1 { margin-bottom: 4px; }
-            .muted { color: #666; }
-            .score { font-size: 28px; font-weight: bold; }
-            section { margin-top: 24px; }
-          </style>
-        </head>
-        <body>
-          <h1>CodeSentinel Review</h1>
-          <p class="muted">${review.repository} | PR #${review.pullRequest}</p>
-          <p class="score">${getReviewScore(review)}/100</p>
-
-          <section>
-            <h2>Summary</h2>
-            <p>${review.summary || "No summary available."}</p>
-          </section>
-
-          <section>
-            <h2>Findings</h2>
-            ${issues}
-          </section>
-        </body>
-      </html>
-    `);
-
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
+    if (!review?._id) return;
+    window.open(`${import.meta.env.VITE_API_URL}/reviews/${review._id}/pdf`, "_blank");
   };
 
   const copyReview = async (review) => {
@@ -794,9 +741,20 @@ ${i.suggestion || "Review and refactor as needed"}
     setTimeout(() => setNotice(""), 3000);
   };
 
-  const deleteReview = () => {
-    setNotice("Delete is not connected to backend yet");
-    setTimeout(() => setNotice(""), 3000);
+  const deleteReview = async (id) => {
+    if (!id) return;
+    try {
+      await axios.delete(`${import.meta.env.VITE_API_URL}/reviews/${id}`, {
+        withCredentials: true,
+      });
+      setReviews((prev) => prev.filter((r) => r._id !== id));
+      setNotice("Review deleted successfully");
+      setTimeout(() => setNotice(""), 3000);
+    } catch (err) {
+      console.error(err);
+      setNotice(err?.response?.data?.message || "Failed to delete review");
+      setTimeout(() => setNotice(""), 3000);
+    }
   };
 
   return (

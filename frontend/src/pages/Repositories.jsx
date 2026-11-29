@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useMemo, useRef } from "react";
 import axios from "../api/axios";
 import { motion, AnimatePresence } from "framer-motion";
@@ -477,10 +477,14 @@ const Repositories = () => {
     }
   };
 
-  const handleAnalyzePR = (prNumber, prTitle) => {
-    // Navigate to dashboard with this PR pre-selected, or open analysis
-    // (adjust routing as needed for your app)
-    alert(`Navigate to Dashboard → analyze PR #${prNumber}: ${prTitle}`);
+  const navigate = useNavigate();
+
+  const handleAnalyzePR = (prNumber) => {
+    if (selectedRepo) {
+      navigate(
+        `/dashboard?owner=${encodeURIComponent(selectedRepo.owner)}&repo=${encodeURIComponent(selectedRepo.repo)}&pr=${prNumber}`
+      );
+    }
   };
 
   const filtered = useMemo(() => {

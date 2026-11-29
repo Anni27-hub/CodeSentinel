@@ -67,6 +67,8 @@ const exportPDF = async (req, res) => {
       size: "A4",
     });
 
+    const safeRepo = (review.repository || "Repository").replace(/[^a-zA-Z0-9_-]/g, "_");
+
     res.setHeader(
       "Content-Type",
       "application/pdf"
@@ -74,7 +76,7 @@ const exportPDF = async (req, res) => {
 
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename=${review.repository}-PR-${review.pullRequest}.pdf`
+      `attachment; filename="${safeRepo}-PR-${review.pullRequest || 0}.pdf"`
     );
 
     doc.pipe(res);
@@ -177,25 +179,33 @@ const exportPDF = async (req, res) => {
 
     doc.moveDown();
 
-    review.issues.forEach((issue, index) => {
-      doc
-        .fontSize(14)
-        .fillColor("#111827")
-        .text(`${index + 1}. ${issue.severity}`);
+    if (Array.isArray(review.issues) && review.issues.length > 0) {
+      review.issues.forEach((issue, index) => {
+        doc
+          .fontSize(14)
+          .fillColor("#111827")
+          .text(`${index + 1}. ${issue.severity || "INFO"}`);
 
+        doc
+          .fontSize(12)
+          .fillColor("#444444")
+          .text(`Issue: ${issue.message || "No description"}`);
+
+        doc
+          .fillColor("#15803d")
+          .text(
+            `Suggested Fix: ${issue.suggestion || "N/A"}`
+          );
+
+        doc.moveDown();
+      });
+    } else {
       doc
         .fontSize(12)
         .fillColor("#444444")
-        .text(`Issue: ${issue.message}`);
-
-      doc
-        .fillColor("#15803d")
-        .text(
-          `Suggested Fix: ${issue.suggestion || "N/A"}`
-        );
-
+        .text("No issues detected in this review.");
       doc.moveDown();
-    });
+    }
 
     // ---------------- Footer ----------------
 

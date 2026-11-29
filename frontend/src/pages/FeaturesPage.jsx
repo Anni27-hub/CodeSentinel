@@ -280,7 +280,7 @@ const FeaturesPage = () => {
           Connect GitHub and run your first AI review in 30 seconds.
         </p>
         <a
-          href={`${import.meta.env.VITE_API_URL}/auth/github`}
+          href={`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/auth/github`}
           className="bg-[#e5ff4a] text-[#09090b] font-bold px-8 py-4 rounded-lg hover:bg-[#d4ee35] transition-all inline-flex items-center gap-2"
         >
           Get Started

@@ -247,7 +247,7 @@ GROQ_API_KEY=your-groq-api-key
 Create a `.env` file in the frontend directory:
 
 ```
-VITE_API_URL=http://localhost:5000/api
+VITE_API_URL=http://localhost:5000
 ```
 
 ---

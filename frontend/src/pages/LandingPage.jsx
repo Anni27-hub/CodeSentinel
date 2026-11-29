@@ -32,7 +32,8 @@ const ScoreBar = ({ label, value, color }) => (
 
 const LandingPage = () => {
   const handleGitHubLogin = () => {
-    window.location.href = `${import.meta.env.VITE_API_URL}/auth/github`;
+    const apiBase = import.meta.env.VITE_API_URL || "http://localhost:5000";
+    window.location.href = `${apiBase}/auth/github`;
   };
 
   return (

@@ -2,16 +2,17 @@ const Subscriber = require("../models/Subscriber");
 
 const subscribe = async (req, res) => {
   try {
-    const { email } = req.body;
+    const rawEmail = req.body?.email;
 
-    if (!email) {
+    if (!rawEmail || typeof rawEmail !== "string") {
       return res.status(400).json({
         message: "Email is required",
       });
     }
 
-    const emailRegex =
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const email = rawEmail.trim().toLowerCase();
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(email)) {
       return res.status(400).json({
@@ -19,10 +20,7 @@ const subscribe = async (req, res) => {
       });
     }
 
-    const existing =
-      await Subscriber.findOne({
-        email: email.toLowerCase(),
-      });
+    const existing = await Subscriber.findOne({ email });
 
     if (existing) {
       return res.status(409).json({
@@ -30,15 +28,13 @@ const subscribe = async (req, res) => {
       });
     }
 
-    await Subscriber.create({
-      email: email.toLowerCase(),
-    });
+    await Subscriber.create({ email });
 
     res.status(201).json({
       message: "Subscribed successfully",
     });
   } catch (error) {
-    console.error(error);
+    console.error("Subscriber Error:", error);
 
     res.status(500).json({
       message: "Subscription failed",

@@ -84,8 +84,9 @@ const BlogPage = () => {
     try {
       setLoading(true);
 
-      const res = await axios.post(`${import.meta.env.VITE_API_URL}/subscribers`, {
-        email,
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const res = await axios.post(`${apiUrl}/subscribers`, {
+        email: email.trim(),
       });
 
       setSuccess(true);
@@ -307,7 +308,7 @@ const BlogPage = () => {
         </p>
 
         <a
-          href={`${import.meta.env.VITE_API_URL}/auth/github`}
+          href={`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/auth/github`}
           className="bg-[#e5ff4a] text-black px-8 py-4 rounded-lg font-semibold hover:bg-[#d4ee35] transition-all inline-flex items-center gap-2 hover:gap-3"
         >
           Connect GitHub

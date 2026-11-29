@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "../api/axios";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
@@ -157,6 +157,7 @@ const RiskLevelBadge = ({ riskLevel }) => {
 
 /* ─── Main Dashboard ──────────────────────────────────────── */
 const Dashboard = () => {
+  const [searchParams] = useSearchParams();
   const [user, setUser] = useState(null);
   const [repos, setRepos] = useState([]);
   const [reviewStats, setReviewStats] = useState([]);
@@ -169,7 +170,6 @@ const Dashboard = () => {
   const [loadingAI, setLoadingAI] = useState(false);
   const [loadingStage, setLoadingStage] = useState("");
   const [postingComment, setPostingComment] = useState(false);
-  const [postStatus, setPostStatus] = useState("idle");
   const [postNotice, setPostNotice] = useState("");
   const aiReviewRef = useRef(null);
 
@@ -215,16 +215,6 @@ const Dashboard = () => {
     };
   }, []);
 
-  // Auto-scroll to AI Review section
-  useEffect(() => {
-    if (loadingAI || aiReview) {
-      aiReviewRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }
-  }, [loadingAI, aiReview]);
-
   const fetchPullRequests = async (owner, repo) => {
     try {
       setAiReview(null);
@@ -240,10 +230,13 @@ const Dashboard = () => {
     }
   };
 
-  const fetchPRFiles = async (pullNumber) => {
+  const fetchPRFiles = async (pullNumber, optOwner, optRepo) => {
     try {
+      const owner = optOwner || selectedRepo?.owner;
+      const repo = optRepo || selectedRepo?.repo;
+      if (!owner || !repo) return;
       const r = await axios.get(
-        `${import.meta.env.VITE_API_URL}/github/repos/${selectedRepo.owner}/${selectedRepo.repo}/pulls/${pullNumber}/files`,
+        `${import.meta.env.VITE_API_URL}/github/repos/${owner}/${repo}/pulls/${pullNumber}/files`,
         { withCredentials: true },
       );
       setPrFiles(r.data);
@@ -252,6 +245,52 @@ const Dashboard = () => {
       console.log(e);
     }
   };
+
+  useEffect(() => {
+    const owner = searchParams.get("owner");
+    const repo = searchParams.get("repo");
+    const pr = searchParams.get("pr");
+    if (!owner || !repo) return;
+
+    let cancelled = false;
+
+    axios
+      .get(
+        `${import.meta.env.VITE_API_URL}/github/repos/${owner}/${repo}/pulls`,
+        { withCredentials: true },
+      )
+      .then((r) => {
+        if (cancelled) return;
+        setPullRequests(r.data);
+        setSelectedRepo({ owner, repo });
+        if (pr) {
+          return axios.get(
+            `${import.meta.env.VITE_API_URL}/github/repos/${owner}/${repo}/pulls/${pr}/files`,
+            { withCredentials: true },
+          );
+        }
+      })
+      .then((fileRes) => {
+        if (cancelled || !fileRes) return;
+        setPrFiles(fileRes.data);
+        setSelectedPR(pr);
+      })
+      .catch((e) => console.log(e));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
+
+  // Auto-scroll to AI Review section
+  useEffect(() => {
+    if (loadingAI || aiReview) {
+      aiReviewRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  }, [loadingAI, aiReview]);
 
   // Simulate loading stages
   const runLoadingStages = async () => {
@@ -269,6 +308,12 @@ const Dashboard = () => {
   };
 
   const analyzePatch = async (patch) => {
+    if (!patch || !patch.trim()) {
+      setPostNotice("No diff patch available for this file.");
+      setTimeout(() => setPostNotice(""), 3000);
+      return;
+    }
+
     try {
       setLoadingAI(true);
       setAiReview(null);
@@ -286,12 +331,14 @@ const Dashboard = () => {
       console.log(e);
       setLoadingAI(false);
       setLoadingStage("");
+      setPostNotice(e?.response?.data?.message || "AI review failed");
+      setTimeout(() => setPostNotice(""), 3000);
     }
   };
 
   const postReviewToGitHub = async () => {
     try {
-      setPostStatus("posting");
+      setPostingComment(true);
       setPostNotice("");
 
       const formattedComment = `# CodeSentinel Review
@@ -350,15 +397,15 @@ Generated automatically by **CodeSentinel AI**`;
         { withCredentials: true },
       );
 
-      setPostStatus("posted");
-      setPostNotice("Posted to GitHub");
+      setPostingComment(false);
+      setPostNotice("Posted to GitHub successfully!");
 
       setTimeout(() => {
         setPostNotice("");
       }, 3000);
     } catch (e) {
       console.log(e);
-      setPostStatus("idle");
+      setPostingComment(false);
       setPostNotice(e?.response?.data?.message || "Failed to post comment");
 
       setTimeout(() => {
@@ -678,7 +725,7 @@ Generated automatically by **CodeSentinel AI**`;
                 <div className="space-y-4">
                   {prFiles.map((file) => (
                     <div
-                      key={file.sha}
+                      key={file.sha || file.filename}
                       className="border border-[#1f1f23] rounded-xl overflow-hidden"
                     >
                       <div className="flex items-center justify-between px-5 py-3 border-b border-[#1f1f23] bg-[#111113]">
@@ -694,7 +741,9 @@ Generated automatically by **CodeSentinel AI**`;
                           </span>
                           <button
                             onClick={() => analyzePatch(file.patch)}
-                            className="flex items-center gap-1.5 text-[11px] font-semibold bg-[#e5ff4a] text-[#09090b] px-3 py-1.5 rounded-lg hover:bg-[#d4ee35] transition-all"
+                            disabled={!file.patch || loadingAI}
+                            title={!file.patch ? "No patch available for this file" : "Run AI Review"}
+                            className="flex items-center gap-1.5 text-[11px] font-semibold bg-[#e5ff4a] text-[#09090b] px-3 py-1.5 rounded-lg hover:bg-[#d4ee35] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <Sparkles size={11} /> Run AI Review
                           </button>
