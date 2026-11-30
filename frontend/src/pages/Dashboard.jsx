@@ -510,6 +510,48 @@ Generated automatically by **CodeSentinel AI**`;
     ? Math.min(...reviewStats.map((r) => r.overallScore || 0))
     : 0;
 
+  const getRepoHealth = (repo) => {
+    if (!repo || !reviewStats || !reviewStats.length) return null;
+
+    const repoName = (repo.name || "").toLowerCase().trim();
+    const fullName = (repo.full_name || "").toLowerCase().trim();
+
+    const repoReviews = reviewStats.filter((r) => {
+      const revRepo = (r.repository || "").toLowerCase().trim();
+      return (
+        revRepo === repoName ||
+        revRepo === fullName ||
+        revRepo.endsWith("/" + repoName)
+      );
+    });
+
+    if (!repoReviews.length) return null;
+
+    const total = repoReviews.reduce(
+      (sum, r) => sum + (Number(r.overallScore) || 0),
+      0,
+    );
+    const score = Math.round(total / repoReviews.length);
+
+    return {
+      score,
+      count: repoReviews.length,
+      status: score >= 80 ? "Healthy" : score >= 60 ? "Moderate" : "Needs Review",
+      color:
+        score >= 80
+          ? "text-[#4ade80]"
+          : score >= 60
+            ? "text-[#facc15]"
+            : "text-[#f87171]",
+      barColor:
+        score >= 80
+          ? "bg-[#4ade80]"
+          : score >= 60
+            ? "bg-[#facc15]"
+            : "bg-[#f87171]",
+    };
+  };
+
   return (
     <div
       className="flex bg-[#09090b] text-white min-h-screen"
@@ -606,16 +648,16 @@ Generated automatically by **CodeSentinel AI**`;
             <div className="flex justify-between items-center mb-6">
               <div>
                 <h2 className="text-lg font-semibold">Repository Health</h2>
-                <p className="text-[#666] text-sm">Based on all AI Reviews</p>
+                <p className="text-[#666] text-sm">Portfolio average across all AI reviews</p>
               </div>
               <div className="text-5xl font-bold text-[#e5ff4a]">
-                {averageScore}%
+                {reviewStats.length > 0 ? `${averageScore}%` : "--"}
               </div>
             </div>
 
             <div className="w-full h-3 rounded-full bg-[#1f1f23] overflow-hidden">
               <div
-                style={{ width: `${averageScore}%` }}
+                style={{ width: `${reviewStats.length > 0 ? averageScore : 0}%` }}
                 className="bg-[#e5ff4a] h-full rounded-full transition-all duration-700"
               />
             </div>
@@ -623,7 +665,7 @@ Generated automatically by **CodeSentinel AI**`;
             <div className="mt-3 text-sm text-[#888]">
               {reviewStats.length === 0
                 ? "No reviews yet. Run your first AI analysis to see insights."
-                : "Repository quality is improving with every AI review."}
+                : `Average quality score based on ${reviewStats.length} review${reviewStats.length > 1 ? "s" : ""}.`}
             </div>
           </div>
 
@@ -683,85 +725,116 @@ Generated automatically by **CodeSentinel AI**`;
                   No repositories found
                 </div>
               ) : (
-                filteredRepos.map((repo) => (
-                  <motion.div
-                    key={repo.id}
-                    whileHover={{ y: -4 }}
-                    transition={{ duration: 0.2 }}
-                    className="border border-[#1f1f23] rounded-2xl p-6 bg-[#111113] hover:border-[#2a2a2e] transition-all"
-                  >
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h3 className="text-lg font-semibold">{repo.name}</h3>
-                        <p className="text-sm text-[#666] mt-2">
-                          {repo.description || "No description available"}
-                        </p>
-                      </div>
-                      <div>
-                        {repo.private ? (
-                          <span className="px-3 py-1 rounded-full text-xs bg-red-500/20 text-red-400">
-                            Private
-                          </span>
-                        ) : (
-                          <span className="px-3 py-1 rounded-full text-xs bg-green-500/20 text-green-400">
-                            Public
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                filteredRepos.map((repo) => {
+                  const health = getRepoHealth(repo);
 
-                    <div className="grid grid-cols-2 gap-4 mt-6">
-                      <div>
-                        <div className="text-[#666] text-xs">Language</div>
-                        <div className="font-medium mt-1">
-                          {repo.language || "--"}
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="text-[#666] text-xs">Forks</div>
-                        <div className="font-medium mt-1">
-                          {repo.forks_count || 0}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-6">
-                      <div className="flex justify-between text-xs mb-2">
-                        <span className="text-[#666]">Repository Health</span>
-                        <span>{averageScore || 90}%</span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-[#1f1f23] overflow-hidden">
-                        <div
-                          className="bg-[#e5ff4a] h-full"
-                          style={{ width: `${averageScore || 90}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => {
-                        const owner =
-                          repo.owner?.login ||
-                          (typeof repo.owner === "string"
-                            ? repo.owner
-                            : repo.full_name?.split("/")[0]);
-                        fetchPullRequests(owner, repo.name);
-                      }}
-                      disabled={loadingRepo === repo.name}
-                      className="mt-6 w-full bg-[#e5ff4a] hover:bg-[#d4ee35] text-black font-semibold py-3 rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                  return (
+                    <motion.div
+                      key={repo.id}
+                      whileHover={{ y: -4 }}
+                      transition={{ duration: 0.2 }}
+                      className="border border-[#1f1f23] rounded-2xl p-6 bg-[#111113] hover:border-[#2a2a2e] transition-all"
                     >
-                      {loadingRepo === repo.name ? (
-                        <>
-                          <Loader2 size={16} className="animate-spin" />
-                          Fetching Pull Requests...
-                        </>
-                      ) : (
-                        "Analyze Pull Requests"
-                      )}
-                    </button>
-                  </motion.div>
-                ))
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <h3 className="text-lg font-semibold">{repo.name}</h3>
+                          <p className="text-sm text-[#666] mt-2">
+                            {repo.description || "No description available"}
+                          </p>
+                        </div>
+                        <div>
+                          {repo.private ? (
+                            <span className="px-3 py-1 rounded-full text-xs bg-red-500/20 text-red-400">
+                              Private
+                            </span>
+                          ) : (
+                            <span className="px-3 py-1 rounded-full text-xs bg-green-500/20 text-green-400">
+                              Public
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4 mt-6">
+                        <div>
+                          <div className="text-[#666] text-xs">Language</div>
+                          <div className="font-medium mt-1">
+                            {repo.language || "--"}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[#666] text-xs">Forks</div>
+                          <div className="font-medium mt-1">
+                            {repo.forks_count || 0}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-6">
+                        <div className="flex justify-between items-center text-xs mb-2">
+                          <span className="text-[#666]">Repository Health</span>
+                          {health ? (
+                            <span
+                              className={`font-semibold flex items-center gap-1.5 ${health.color}`}
+                            >
+                              <span>{health.status}</span>
+                              <span className="text-white font-bold">
+                                {health.score}%
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-[#666] text-[11px] font-medium">
+                              Not Reviewed Yet
+                            </span>
+                          )}
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-[#1f1f23] overflow-hidden">
+                          {health ? (
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${health.barColor}`}
+                              style={{ width: `${health.score}%` }}
+                            />
+                          ) : (
+                            <div
+                              className="bg-[#2a2a2e] h-full"
+                              style={{ width: "0%" }}
+                            />
+                          )}
+                        </div>
+                        <div className="flex justify-between text-[11px] text-[#555] mt-1.5">
+                          <span>
+                            {health
+                              ? `${health.count} review${health.count > 1 ? "s" : ""} recorded`
+                              : "Analyze a PR to compute AI health score"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          const owner =
+                            repo.owner?.login ||
+                            (typeof repo.owner === "string"
+                              ? repo.owner
+                              : repo.full_name?.split("/")[0]);
+                          fetchPullRequests(owner, repo.name);
+                        }}
+                        disabled={loadingRepo === repo.name}
+                        className="mt-6 w-full bg-[#e5ff4a] hover:bg-[#d4ee35] text-black font-semibold py-3 rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                      >
+                        {loadingRepo === repo.name ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            Fetching Pull Requests...
+                          </>
+                        ) : (
+                          "Analyze Pull Requests"
+                        )}
+                      </button>
+                    </motion.div>
+                  );
+                })
               )}
             </div>
           </section>
