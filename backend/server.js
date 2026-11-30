@@ -10,6 +10,7 @@ const githubRoutes = require("./routes/githubRoutes");
 const aiRoutes = require("./routes/aiRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
 const subscriberRoutes = require("./routes/subscriberRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
 
 connectDB();
 require("./config/passport");
@@ -68,6 +69,7 @@ app.use("/github", githubRoutes);
 app.use("/ai", aiRoutes);
 app.use("/reviews", reviewRoutes);
 app.use("/subscribers", subscriberRoutes);
+app.use("/payment", paymentRoutes);
 
 const PORT = process.env.PORT || 5000;
 

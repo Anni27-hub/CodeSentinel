@@ -19,6 +19,12 @@ const userSchema = new mongoose.Schema(
     accessToken: {
       type: String,
     },
+
+    plan: {
+      type: String,
+      enum: ["free", "pro", "enterprise"],
+      default: "free",
+    },
   },
   {
     timestamps: true,
